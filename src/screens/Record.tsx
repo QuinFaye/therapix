@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import type { Route } from '../App';
-import { useRecorder, lastInfo } from '../lib/useRecorder';
+import { useRecorder } from '../lib/useRecorder';
 import { newId, saveEntry } from '../lib/db';
 import { makeTitle } from '../lib/title';
 import { clock } from '../lib/dates';
@@ -14,7 +14,6 @@ export default function Record({ go }: { go: (r: Route) => void }) {
   const r = useRecorder();
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState('');
-  const [details, setDetails] = useState('');
   const textRef = useRef<HTMLDivElement>(null);
 
   // Start recording as soon as the screen opens.
@@ -32,8 +31,7 @@ export default function Record({ go }: { go: (r: Route) => void }) {
     // Don't save an empty entry if the mic didn't actually pick anything up.
     if (!text && audio.size < 2000) {
       setSaving(false);
-      setProblem('Sorry, your phone didn\u2019t give Therapix any sound, so nothing was saved.');
-      setDetails(lastInfo);
+      setProblem('Nothing was recorded, so nothing was saved. Check that Therapix can use your microphone and try again.');
       return;
     }
     const id = newId();
@@ -61,7 +59,6 @@ export default function Record({ go }: { go: (r: Route) => void }) {
         {problem || r.status === 'error' ? (
           <div className="problem">
             <p className="hint">{problem || r.errorMsg}</p>
-            {details && <p className="details mono">{details}</p>}
             <button className="try-again" onClick={() => { setProblem(''); r.retry(); }}>Try again</button>
           </div>
         ) : r.finalText || r.interim ? (
@@ -70,7 +67,7 @@ export default function Record({ go }: { go: (r: Route) => void }) {
           <p className="hint">
             {r.status === 'starting' || r.status === 'idle'
               ? 'Starting your mic...'
-              : r.liveText ? 'Start talking...' : 'Start talking. Your voice is being recorded.'}
+              : r.liveText ? 'Start talking...' : 'Start talking. Live text isn’t available here, but your voice is still being recorded.'}
           </p>
         )}
       </div>
