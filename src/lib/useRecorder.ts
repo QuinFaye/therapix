@@ -57,11 +57,13 @@ export function useRecorder() {
     let fails = 0;
     let startedAt = Date.now();
     r.onend = () => {
-      if (!wantListening.current) return;
+      // Only the newest listener may restart. Without this check, an old listener
+      // that finishes late (common on iPhone) restarts itself and grabs the mic.
+      if (!wantListening.current || rec.current !== r) return;
       fails = Date.now() - startedAt < 1500 ? fails + 1 : 0;
       if (fails >= 3) { wantListening.current = false; setLiveText(false); return; }
       window.setTimeout(() => {
-        if (!wantListening.current) return;
+        if (!wantListening.current || rec.current !== r) return;
         startedAt = Date.now();
         try { r.start(); } catch { /* already started */ }
       }, 250);
@@ -79,7 +81,14 @@ export function useRecorder() {
 
   const stopListening = useCallback(() => {
     wantListening.current = false;
-    rec.current?.stop();
+    const r = rec.current;
+    rec.current = null;
+    if (r) {
+      // abort() lets go of the microphone straight away; stop() can hold on to it
+      // for a while on iPhone, which blocked the next recording.
+      r.onresult = null; r.onend = null; r.onerror = null;
+      try { r.abort(); } catch { /* already stopped */ }
+    }
     setInterim('');
   }, []);
 
@@ -161,7 +170,9 @@ export function useRecorder() {
     window.clearInterval(timer.current);
     cancelAnimationFrame(raf.current);
     stream.current?.getTracks().forEach((t) => t.stop());
+    stream.current = null;
     if (audioCtx.current && audioCtx.current.state !== 'closed') audioCtx.current.close();
+    audioCtx.current = null;
   }, [stopListening]);
 
   // Ends the recording and hands back the audio and text.

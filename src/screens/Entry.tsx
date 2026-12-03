@@ -61,8 +61,14 @@ export default function EntryScreen({ id, go }: { id: string; go: (r: Route) => 
 // Small pill that grows into a player when you tap it.
 function VoiceNote({ audio, duration }: { audio: Blob; duration: number }) {
   const url = useMemo(() => URL.createObjectURL(audio), [audio]);
-  useEffect(() => () => URL.revokeObjectURL(url), [url]);
   const el = useRef<HTMLAudioElement>(null);
+  // When leaving the entry, fully unload the player. On iPhone a loaded player
+  // keeps the phone in "playback" mode, which can stop the next recording.
+  useEffect(() => () => {
+    const a = el.current;
+    if (a) { a.pause(); a.removeAttribute('src'); a.load(); }
+    URL.revokeObjectURL(url);
+  }, [url]);
   const [open, setOpen] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
@@ -77,7 +83,7 @@ function VoiceNote({ audio, duration }: { audio: Blob; duration: number }) {
 
   return (
     <motion.div layout className={`voice ${open ? 'is-open' : ''}`} onClick={toggle} transition={{ type: 'spring', stiffness: 400, damping: 30 }}>
-      <audio ref={el} src={url} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
+      <audio ref={el} src={url} preload="none" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
         onEnded={() => { setPlaying(false); setTime(0); }} onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)} />
       <motion.span layout className="voice-btn">{playing ? <Pause size={open ? 16 : 11} color="#fff" /> : <Play size={open ? 16 : 11} color="#fff" />}</motion.span>
       <motion.span layout className="voice-body">
