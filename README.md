@@ -40,9 +40,12 @@ npm install
 npm run dev
 ```
 
-Open the address it prints. To try it on your phone, run `npm run dev -- --host`
-and open the network address on a phone on the same Wi-Fi, then use
-"Add to Home Screen" to install it like an app.
+Open the address it prints.
+
+To try it on your phone, deploy it for free on [Vercel](https://vercel.com):
+import this repo, keep the default Vite settings, and deploy. Open the link on
+your phone and use "Add to Home Screen" to install it like an app. The
+microphone only works on a secure (https) link, which Vercel gives you.
 
 ## Privacy note
 
