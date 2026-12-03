@@ -1,0 +1,64 @@
+/* Design tokens, copied from the Figma "Color" variables (v6). */
+:root {
+  --black: #0a0a0a;
+  --white: #ffffff;
+  --gray-50: #f5f5f5;
+  --gray-200: #e8e8e8;
+  --gray-500: #8a8a8a;
+  --gray-600: #5c5c5c;
+  --pink: #ff4d94;
+  --pink-soft: #ffe4ef;
+
+  --font-ui: 'Geist Sans', system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, monospace;
+  --font-heading: 'Fredoka', 'Geist Sans', sans-serif;
+  --font-brand: 'Sniglet', 'Fredoka', sans-serif;
+
+  --shadow-note: 0 6px 14px rgba(10, 10, 10, 0.08);
+  --shadow-float: 0 8px 20px rgba(10, 10, 10, 0.2);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body, #root { height: 100%; }
+body {
+  font-family: var(--font-ui);
+  color: var(--black);
+  background: #ececec;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+textarea, input { font: inherit; color: inherit; border: none; outline: none; background: none; }
+
+/* The app lives in a phone-sized column so it looks right on desktop too. */
+.app {
+  position: relative;
+  max-width: 430px;
+  height: 100%;
+  margin: 0 auto;
+  background: var(--white);
+  overflow: hidden;
+}
+.screen { position: absolute; inset: 0; display: flex; flex-direction: column; }
+
+/* Shared bits */
+.icon-btn {
+  width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center;
+}
+.icon-btn:active { background: var(--gray-50); }
+.top-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: calc(env(safe-area-inset-top) + 12px) 14px 4px;
+  min-height: 60px;
+}
+.mono { font-family: var(--font-mono); }
+
+/* The soft white "cloud" that content fades into at the bottom. */
+.cloud {
+  pointer-events: none;
+  position: absolute; left: 0; right: 0; bottom: 0; height: 200px;
+  background:
+    radial-gradient(60% 50% at 50% 100%, rgba(255, 228, 239, 0.7), transparent 70%),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.92) 55%, #fff);
+}
