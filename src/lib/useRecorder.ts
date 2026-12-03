@@ -18,6 +18,15 @@ const SpeechRecognition: (new () => SR) | undefined =
   (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 export const liveTextSupported = !!SpeechRecognition;
 
+// A short log of what the microphone and live text are doing, shown when you tap
+// the timer. Used to track down problems that only happen on a specific phone.
+export const micLog: string[] = [];
+const t0 = Date.now();
+export function log(msg: string) {
+  micLog.push(`${((Date.now() - t0) / 1000).toFixed(1)}s ${msg}`);
+  if (micLog.length > 60) micLog.shift();
+}
+
 export function useRecorder() {
   const [status, setStatus] = useState<Status>('idle');
   const [finalText, setFinalText] = useState('');
@@ -39,6 +48,9 @@ export function useRecorder() {
   const startListening = useCallback(() => {
     if (!SpeechRecognition) return;
     const r = new SpeechRecognition();
+    log('live text: starting');
+    (r as any).onstart = () => log('live text: started');
+    (r as any).onaudiostart = () => log('live text: hearing audio');
     r.continuous = true;
     r.interimResults = true;
     r.lang = navigator.language || 'en-US';
@@ -46,6 +58,7 @@ export function useRecorder() {
       let live = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const res = e.results[i];
+        if (res.isFinal) log('live text: got words');
         if (res.isFinal) setFinalText((t) => (t + ' ' + res[0].transcript).trim());
         else live += res[0].transcript;
       }
@@ -59,6 +72,7 @@ export function useRecorder() {
     r.onend = () => {
       // Only the newest listener may restart. Without this check, an old listener
       // that finishes late (common on iPhone) restarts itself and grabs the mic.
+      log('live text: ended');
       if (!wantListening.current || rec.current !== r) return;
       fails = Date.now() - startedAt < 1500 ? fails + 1 : 0;
       if (fails >= 3) { wantListening.current = false; setLiveText(false); return; }
@@ -69,6 +83,7 @@ export function useRecorder() {
       }, 250);
     };
     r.onerror = (e) => {
+      log('live text error: ' + e.error);
       if (['not-allowed', 'service-not-allowed', 'audio-capture', 'language-not-supported'].includes(e.error)) {
         wantListening.current = false;
         setLiveText(false);
@@ -104,12 +119,18 @@ export function useRecorder() {
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
         throw new Error('This browser can\u2019t record audio.');
       }
+      log('mic: asking');
       const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const tr = s.getAudioTracks()[0];
+      log(`mic: got it (${tr?.readyState}${tr?.muted ? ', muted' : ''})`);
+      if (tr) { tr.onmute = () => log('mic: muted by phone'); tr.onunmute = () => log('mic: unmuted'); tr.onended = () => log('mic: ended'); }
       stream.current = s;
       chunks.current = [];
       const m = new MediaRecorder(s);
-      m.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
+      m.ondataavailable = (e) => { log(`recorder: ${e.data.size} bytes`); if (e.data.size) chunks.current.push(e.data); };
+      m.onerror = (e) => log('recorder error: ' + ((e as any).error?.name || 'unknown'));
       m.start(1000);
+      log(`recorder: started (${m.mimeType || 'default'})`);
       media.current = m;
 
       // Mic level for the waveform
@@ -139,6 +160,7 @@ export function useRecorder() {
       setStatus('recording');
     } catch (err) {
       const name = (err as Error)?.name;
+      log('mic error: ' + name + ' ' + (err as Error)?.message);
       setErrorMsg(
         name === 'NotAllowedError'
           ? 'Therapix isn\u2019t allowed to use your microphone. Allow it in your phone\u2019s settings, then tap Try again.'

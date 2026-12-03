@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import type { Route } from '../App';
-import { useRecorder } from '../lib/useRecorder';
+import { useRecorder, micLog, log } from '../lib/useRecorder';
 import { newId, saveEntry } from '../lib/db';
 import { makeTitle } from '../lib/title';
 import { clock } from '../lib/dates';
@@ -14,6 +14,7 @@ export default function Record({ go }: { go: (r: Route) => void }) {
   const r = useRecorder();
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState('');
+  const [showLog, setShowLog] = useState(false);
   const textRef = useRef<HTMLDivElement>(null);
 
   // Start recording as soon as the screen opens.
@@ -28,6 +29,7 @@ export default function Record({ go }: { go: (r: Route) => void }) {
     if (saving) return;
     setSaving(true);
     const { audio, text, duration } = await r.finish();
+    log(`done: ${audio.size} bytes, ${text.length} letters`);
     // Don't save an empty entry if the mic didn't actually pick anything up.
     if (!text && audio.size < 2000) {
       setSaving(false);
@@ -51,9 +53,11 @@ export default function Record({ go }: { go: (r: Route) => void }) {
 
       <header className="top-bar">
         <button className="icon-btn glass" aria-label="Close" onClick={close}><Close size={18} /></button>
-        <span className="mono timer">{clock(r.seconds)}</span>
+        <button className="mono timer" onClick={() => setShowLog(!showLog)}>{clock(r.seconds)}</button>
         <span className="icon-btn" aria-hidden />
       </header>
+
+      {showLog && <pre className="mic-log" onClick={() => setShowLog(false)}>{micLog.join('\n') || 'Nothing yet'}</pre>}
 
       <div className="live" ref={textRef}>
         {problem || r.status === 'error' ? (
