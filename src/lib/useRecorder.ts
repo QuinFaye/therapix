@@ -18,13 +18,8 @@ const SpeechRecognition: (new () => SR) | undefined =
   (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 export const liveTextSupported = !!SpeechRecognition;
 
-// Opened from the iPhone home screen (not in Safari)?
-const standalone =
-  (navigator as any).standalone === true || window.matchMedia?.('(display-mode: standalone)').matches;
-// In the home-screen app, iPhones end the recording mic the moment live text
-// starts. Once we've seen that happen, we remember it and record voice only.
-const CONFLICT_KEY = 'therapix:liveTextKillsMic';
-const knownConflict = () => { try { return standalone && localStorage.getItem(CONFLICT_KEY) === '1'; } catch { return false; } };
+// In the home-screen app, iPhones sometimes end the recording mic the moment
+// live text starts. When that happens, that one recording carries on voice only.
 
 // A short log of what the microphone and live text are doing, shown when you tap
 // the timer. Used to track down problems that only happen on a specific phone.
@@ -41,7 +36,7 @@ export function useRecorder() {
   const [interim, setInterim] = useState('');
   const [seconds, setSeconds] = useState(0);
   const [level, setLevel] = useState(0); // 0 to 1
-  const [liveText, setLiveText] = useState(liveTextSupported && !knownConflict()); // false if the browser blocks it
+  const [liveText, setLiveText] = useState(liveTextSupported); // false if the browser blocks it
   const [errorMsg, setErrorMsg] = useState('');
 
   const media = useRef<MediaRecorder | null>(null);
@@ -52,7 +47,7 @@ export function useRecorder() {
   const timer = useRef<number>(0);
   const raf = useRef<number>(0);
   const audioCtx = useRef<AudioContext | null>(null);
-  const skipLive = useRef(knownConflict());
+  const skipLive = useRef(false);
   const liveStartedAt = useRef(0);
 
   const startListening = useCallback(() => {
@@ -176,7 +171,6 @@ export function useRecorder() {
             log('live text knocked out the mic, recording voice only');
             skipLive.current = true;
             setLiveText(false);
-            if (standalone) try { localStorage.setItem(CONFLICT_KEY, '1'); } catch { /* ignore */ }
           }
           replaceIfDead('ended');
         };
