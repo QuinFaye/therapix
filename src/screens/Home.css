@@ -1,7 +1,9 @@
 .wordmark {
   font-family: var(--font-brand); font-weight: 800; font-size: 19px;
 }
-.top-actions { display: flex; }
+.home .top-bar { display: grid; grid-template-columns: 1fr auto 1fr; }
+.wordmark { text-align: center; }
+.top-actions { display: flex; justify-self: end; }
 .icon-btn.is-on { background: var(--gray-50); }
 
 .home-scroll { flex: 1; overflow-y: auto; padding-top: 8px; }
@@ -13,7 +15,7 @@
 .search {
   margin: 0 24px 8px; width: calc(100% - 48px);
   padding: 12px 16px; border-radius: 14px; background: var(--gray-50);
-  font-size: 15px;
+  font-size: 16px; /* 16px or more stops iPhones zooming in on tap */
 }
 .empty { padding: 40px 24px; color: var(--gray-500); font-size: 15px; }
 
