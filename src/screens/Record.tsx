@@ -5,7 +5,7 @@ import { useRecorder, micLog, log } from '../lib/useRecorder';
 import { newId, saveEntry } from '../lib/db';
 import { makeTitle } from '../lib/title';
 import { clock } from '../lib/dates';
-import { Check, Close, PauseLine, Retry } from '../components/Icons';
+import { Check, Close, PauseLine, Play } from '../components/Icons';
 import './Record.css';
 
 const BAR_SHAPE = [0.35, 0.6, 0.9, 0.55, 1, 0.7, 0.45, 0.8, 0.95, 0.5, 0.75, 1, 0.6, 0.4, 0.7, 0.5];
@@ -79,8 +79,8 @@ export default function Record({ go }: { go: (r: Route) => void }) {
       <footer className="record-foot">
         <p className="status">{paused ? 'Paused' : r.status === 'recording' ? 'Listening...' : '\u00a0'}</p>
         <div className="controls">
-          <button className="ctrl white" aria-label={paused ? 'Start over' : 'Pause'} onClick={paused ? r.retry : r.pause} disabled={r.status !== 'recording' && !paused}>
-            {paused ? <Retry size={22} /> : <PauseLine size={22} />}
+          <button className="ctrl white" aria-label={paused ? 'Resume' : 'Pause'} onClick={paused ? r.resume : r.pause} disabled={r.status !== 'recording' && !paused}>
+            {paused ? <Play size={20} /> : <PauseLine size={22} />}
           </button>
           <button className="wave-pill" aria-label={paused ? 'Resume' : 'Recording'} onClick={paused ? r.resume : undefined}>
             {BAR_SHAPE.map((s, i) => (

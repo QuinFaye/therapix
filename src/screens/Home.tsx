@@ -47,6 +47,9 @@ export default function Home({ entries, go }: Props) {
               </button>
               <button disabled>Profile <span className="soon">soon</span></button>
               <button disabled>Settings <span className="soon">soon</span></button>
+              <p className="version mono">
+                Version {new Date(__BUILD_TIME__).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+              </p>
             </motion.div>
           </>
         )}
