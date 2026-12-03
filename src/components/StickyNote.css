@@ -1,0 +1,40 @@
+.note {
+  position: relative;
+  flex: 0 0 150px;
+  height: 164px;
+  padding: 26px 14px 12px;
+  display: flex; flex-direction: column; gap: 6px;
+  text-align: left;
+  background: var(--pink-soft);
+  border-radius: 3px;
+  box-shadow: var(--shadow-note);
+  scroll-snap-align: start;
+}
+.note-tape {
+  position: absolute; top: -8px; left: 46px;
+  width: 58px; height: 18px;
+  background: rgba(255, 255, 255, 0.7);
+  box-shadow: 0 1px 3px rgba(10, 10, 10, 0.08);
+  transform: rotate(-3deg);
+}
+.note-title {
+  font-family: var(--font-heading); font-weight: 500;
+  font-size: 16px; line-height: 19px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.note-snippet {
+  flex: 1;
+  font-size: 12.5px; line-height: 17px; color: var(--gray-600);
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.note-foot {
+  display: flex; justify-content: space-between;
+  font-size: 10.5px; color: var(--gray-500);
+}
+/* Hidden mode: text is blurred and tinted light pink, times stay visible. */
+.note.is-hidden .note-title,
+.note.is-hidden .note-snippet {
+  filter: blur(5px);
+  color: var(--pink);
+  opacity: 0.35;
+}
