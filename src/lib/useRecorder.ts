@@ -112,7 +112,9 @@ export function useRecorder() {
     timer.current = window.setInterval(() => setSeconds((s) => s + 1), 1000);
   };
 
-  const start = useCallback(async () => {
+  const startRef = useRef<(attempt?: number) => Promise<void>>(async () => {});
+
+  const start = useCallback(async (attempt = 0) => {
     setStatus('starting');
     setErrorMsg('');
     try {
@@ -123,15 +125,41 @@ export function useRecorder() {
       const s = await navigator.mediaDevices.getUserMedia({ audio: true });
       const tr = s.getAudioTracks()[0];
       log(`mic: got it (${tr?.readyState}${tr?.muted ? ', muted' : ''})`);
-      if (tr) { tr.onmute = () => log('mic: muted by phone'); tr.onunmute = () => log('mic: unmuted'); tr.onended = () => log('mic: ended'); }
       stream.current = s;
       chunks.current = [];
       const m = new MediaRecorder(s);
-      m.ondataavailable = (e) => { log(`recorder: ${e.data.size} bytes`); if (e.data.size) chunks.current.push(e.data); };
+      let gotSound = false;
+      m.ondataavailable = (e) => {
+        log(`recorder: ${e.data.size} bytes`);
+        if (e.data.size) { chunks.current.push(e.data); gotSound = true; }
+      };
       m.onerror = (e) => log('recorder error: ' + ((e as any).error?.name || 'unknown'));
       m.start(1000);
       log(`recorder: started (${m.mimeType || 'default'})`);
       media.current = m;
+
+      // Sometimes the iPhone hands over a "dead" mic that never sends any sound.
+      // If no sound arrives in the first few seconds, quietly swap in a fresh mic.
+      const replaceIfDead = (why: string) => {
+        if (gotSound || media.current !== m || m.state !== 'recording' || attempt >= 2) return;
+        log(`mic: ${why}, getting a fresh one`);
+        m.ondataavailable = null;
+        try { m.stop(); } catch { /* already stopped */ }
+        stopListening();
+        cancelAnimationFrame(raf.current);
+        window.clearInterval(timer.current);
+        s.getTracks().forEach((t) => t.stop());
+        if (audioCtx.current && audioCtx.current.state !== 'closed') audioCtx.current.close();
+        audioCtx.current = null;
+        setSeconds(0);
+        startRef.current(attempt + 1);
+      };
+      window.setTimeout(() => replaceIfDead('no sound'), 2600);
+      if (tr) {
+        tr.onmute = () => log('mic: muted by phone');
+        tr.onunmute = () => log('mic: unmuted');
+        tr.onended = () => { log('mic: ended'); replaceIfDead('ended'); };
+      }
 
       // Mic level for the waveform
       const ctx = new AudioContext();
@@ -170,7 +198,9 @@ export function useRecorder() {
       );
       setStatus('error');
     }
-  }, [startListening]);
+  }, [startListening, stopListening]);
+
+  startRef.current = start;
 
   const pause = useCallback(() => {
     if (media.current?.state === 'recording') media.current.pause();
