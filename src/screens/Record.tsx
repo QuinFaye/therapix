@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import type { Route } from '../App';
-import { useRecorder, liveTextSupported } from '../lib/useRecorder';
+import { useRecorder } from '../lib/useRecorder';
 import { newId, saveEntry } from '../lib/db';
 import { makeTitle } from '../lib/title';
 import { clock } from '../lib/dates';
@@ -13,6 +13,7 @@ const BAR_SHAPE = [0.35, 0.6, 0.9, 0.55, 1, 0.7, 0.45, 0.8, 0.95, 0.5, 0.75, 1, 
 export default function Record({ go }: { go: (r: Route) => void }) {
   const r = useRecorder();
   const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState('');
   const textRef = useRef<HTMLDivElement>(null);
 
   // Start recording as soon as the screen opens.
@@ -27,8 +28,14 @@ export default function Record({ go }: { go: (r: Route) => void }) {
     if (saving) return;
     setSaving(true);
     const { audio, text, duration } = await r.finish();
+    // Don't save an empty entry if the mic didn't actually pick anything up.
+    if (!text && audio.size < 2000) {
+      setSaving(false);
+      setProblem('Nothing was recorded, so nothing was saved. Check that Therapix can use your microphone and try again.');
+      return;
+    }
     const id = newId();
-    await saveEntry({ id, createdAt: Date.now(), title: makeTitle(text), text, audio, duration });
+    await saveEntry({ id, createdAt: Date.now(), title: text ? makeTitle(text) : 'Voice note', text, audio: audio.size ? audio : undefined, duration });
     go({ name: 'entry', id });
   };
 
@@ -49,19 +56,26 @@ export default function Record({ go }: { go: (r: Route) => void }) {
       </header>
 
       <div className="live" ref={textRef}>
-        {r.status === 'error' ? (
-          <p className="hint">Therapix needs your microphone. Allow it in your browser settings and try again.</p>
+        {problem || r.status === 'error' ? (
+          <div className="problem">
+            <p className="hint">{problem || r.errorMsg}</p>
+            <button className="try-again" onClick={() => { setProblem(''); r.retry(); }}>Try again</button>
+          </div>
         ) : r.finalText || r.interim ? (
           <p>{r.finalText} <span className="interim">{r.interim}</span></p>
         ) : (
-          <p className="hint">{liveTextSupported ? 'Start talking...' : 'Start talking. This browser can’t show live text, but your voice is still saved.'}</p>
+          <p className="hint">
+            {r.status === 'starting' || r.status === 'idle'
+              ? 'Starting your mic...'
+              : r.liveText ? 'Start talking...' : 'Start talking. Live text isn’t available here, but your voice is still being recorded.'}
+          </p>
         )}
       </div>
 
       <footer className="record-foot">
-        <p className="status">{paused ? 'Paused' : 'Listening...'}</p>
+        <p className="status">{paused ? 'Paused' : r.status === 'recording' ? 'Listening...' : '\u00a0'}</p>
         <div className="controls">
-          <button className="ctrl white" aria-label={paused ? 'Start over' : 'Pause'} onClick={paused ? r.retry : r.pause}>
+          <button className="ctrl white" aria-label={paused ? 'Start over' : 'Pause'} onClick={paused ? r.retry : r.pause} disabled={r.status !== 'recording' && !paused}>
             {paused ? <Retry size={22} /> : <PauseLine size={22} />}
           </button>
           <button className="wave-pill" aria-label={paused ? 'Resume' : 'Recording'} onClick={paused ? r.resume : undefined}>
@@ -71,7 +85,7 @@ export default function Record({ go }: { go: (r: Route) => void }) {
                 transition={{ type: 'spring', stiffness: 500, damping: 25 }} />
             ))}
           </button>
-          <button className="ctrl black" aria-label="Done" onClick={done} disabled={saving}>
+          <button className="ctrl black" aria-label="Done" onClick={done} disabled={saving || (r.status !== 'recording' && !paused)}>
             <Check size={24} color="#fff" stroke={2.4} />
           </button>
         </div>

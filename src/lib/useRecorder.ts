@@ -2,7 +2,7 @@
 // transcript while you talk. Also reports the mic level for the waveform.
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-type Status = 'idle' | 'recording' | 'paused' | 'error';
+type Status = 'idle' | 'starting' | 'recording' | 'paused' | 'error';
 
 // The browser's built-in speech recognition (Chrome, Edge, Safari).
 // Note: some browsers send the audio to their own servers to do this.
@@ -24,6 +24,8 @@ export function useRecorder() {
   const [interim, setInterim] = useState('');
   const [seconds, setSeconds] = useState(0);
   const [level, setLevel] = useState(0); // 0 to 1
+  const [liveText, setLiveText] = useState(liveTextSupported); // false if the browser blocks it
+  const [errorMsg, setErrorMsg] = useState('');
 
   const media = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
@@ -50,8 +52,26 @@ export function useRecorder() {
       setInterim(live);
     };
     // Browsers stop listening after a pause in speech, so restart while recording.
-    r.onend = () => { if (wantListening.current) try { r.start(); } catch { /* already started */ } };
-    r.onerror = () => {};
+    // Restart gently: if it keeps failing straight away, give up instead of
+    // looping, which would freeze the screen and fight the recorder for the mic.
+    let fails = 0;
+    let startedAt = Date.now();
+    r.onend = () => {
+      if (!wantListening.current) return;
+      fails = Date.now() - startedAt < 1500 ? fails + 1 : 0;
+      if (fails >= 3) { wantListening.current = false; setLiveText(false); return; }
+      window.setTimeout(() => {
+        if (!wantListening.current) return;
+        startedAt = Date.now();
+        try { r.start(); } catch { /* already started */ }
+      }, 250);
+    };
+    r.onerror = (e) => {
+      if (['not-allowed', 'service-not-allowed', 'audio-capture', 'language-not-supported'].includes(e.error)) {
+        wantListening.current = false;
+        setLiveText(false);
+      }
+    };
     rec.current = r;
     wantListening.current = true;
     try { r.start(); } catch { /* ignore */ }
@@ -69,7 +89,12 @@ export function useRecorder() {
   };
 
   const start = useCallback(async () => {
+    setStatus('starting');
+    setErrorMsg('');
     try {
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+        throw new Error('This browser can\u2019t record audio.');
+      }
       const s = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.current = s;
       chunks.current = [];
@@ -80,30 +105,44 @@ export function useRecorder() {
 
       // Mic level for the waveform
       const ctx = new AudioContext();
+      ctx.resume().catch(() => {}); // phones start audio paused until told otherwise
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 512;
       ctx.createMediaStreamSource(s).connect(analyser);
       audioCtx.current = ctx;
       const data = new Uint8Array(analyser.fftSize);
-      const tick = () => {
-        analyser.getByteTimeDomainData(data);
-        let sum = 0;
-        for (const v of data) sum += ((v - 128) / 128) ** 2;
-        setLevel(Math.min(1, Math.sqrt(sum / data.length) * 4));
+      let lastTick = 0;
+      const tick = (now: number) => {
+        // About 15 updates a second is smooth enough and keeps the phone responsive.
+        if (now - lastTick > 66) {
+          lastTick = now;
+          analyser.getByteTimeDomainData(data);
+          let sum = 0;
+          for (const v of data) sum += ((v - 128) / 128) ** 2;
+          setLevel(Math.min(1, Math.sqrt(sum / data.length) * 4));
+        }
         raf.current = requestAnimationFrame(tick);
       };
-      tick();
+      raf.current = requestAnimationFrame(tick);
 
       startListening();
       startClock();
       setStatus('recording');
-    } catch {
+    } catch (err) {
+      const name = (err as Error)?.name;
+      setErrorMsg(
+        name === 'NotAllowedError'
+          ? 'Therapix isn\u2019t allowed to use your microphone. Allow it in your phone\u2019s settings, then tap Try again.'
+          : name === 'NotFoundError'
+            ? 'No microphone was found.'
+            : (err as Error)?.message || 'The microphone couldn\u2019t start.',
+      );
       setStatus('error');
     }
   }, [startListening]);
 
   const pause = useCallback(() => {
-    media.current?.pause();
+    if (media.current?.state === 'recording') media.current.pause();
     stopListening();
     window.clearInterval(timer.current);
     setLevel(0);
@@ -111,7 +150,7 @@ export function useRecorder() {
   }, [stopListening]);
 
   const resume = useCallback(() => {
-    media.current?.resume();
+    if (media.current?.state === 'paused') media.current.resume();
     startListening();
     startClock();
     setStatus('recording');
@@ -150,5 +189,5 @@ export function useRecorder() {
 
   useEffect(() => () => { media.current?.state !== 'inactive' && media.current?.stop(); cleanup(); }, [cleanup]);
 
-  return { status, finalText, interim, seconds, level, start, pause, resume, finish, retry, cancel: cleanup };
+  return { status, finalText, interim, seconds, level, liveText, errorMsg, start, pause, resume, finish, retry, cancel: cleanup };
 }
