@@ -18,13 +18,24 @@ const SpeechRecognition: (new () => SR) | undefined =
   (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 export const liveTextSupported = !!SpeechRecognition;
 
+// On phones, the browser's live speech recognition and the voice recorder fight
+// over the microphone, and the recorder ends up with silence. So on phones we
+// only record your voice, and the text is added afterwards (next update).
+export const isPhone =
+  /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+// A short technical note about the last recording, shown if nothing was captured,
+// so problems on a specific phone can be tracked down.
+export let lastInfo = '';
+
 export function useRecorder() {
   const [status, setStatus] = useState<Status>('idle');
   const [finalText, setFinalText] = useState('');
   const [interim, setInterim] = useState('');
   const [seconds, setSeconds] = useState(0);
   const [level, setLevel] = useState(0); // 0 to 1
-  const [liveText, setLiveText] = useState(liveTextSupported); // false if the browser blocks it
+  const [liveText, setLiveText] = useState(liveTextSupported && !isPhone); // false if the browser blocks it
   const [errorMsg, setErrorMsg] = useState('');
 
   const media = useRef<MediaRecorder | null>(null);
@@ -37,7 +48,7 @@ export function useRecorder() {
   const audioCtx = useRef<AudioContext | null>(null);
 
   const startListening = useCallback(() => {
-    if (!SpeechRecognition) return;
+    if (!SpeechRecognition || isPhone) return;
     const r = new SpeechRecognition();
     r.continuous = true;
     r.interimResults = true;
@@ -100,7 +111,9 @@ export function useRecorder() {
       chunks.current = [];
       const m = new MediaRecorder(s);
       m.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
-      m.start(1000);
+      // No time slices: some phones (older iPhones) return empty pieces when
+      // asked for audio every second, so we collect it all when recording stops.
+      m.start();
       media.current = m;
 
       // Mic level for the waveform
@@ -170,7 +183,9 @@ export function useRecorder() {
       new Promise<{ audio: Blob; text: string; duration: number }>((resolve) => {
         const m = media.current;
         const done = () => {
-          const type = m?.mimeType || 'audio/webm';
+          const type = m?.mimeType || chunks.current[0]?.type || 'audio/mp4';
+          const track = stream.current?.getAudioTracks()[0];
+          lastInfo = `mic ${track ? track.readyState + (track.muted ? ', muted' : '') : 'none'} · ${chunks.current.length} pieces · ${chunks.current.reduce((n, c) => n + c.size, 0)} bytes · ${type || 'no type'}`;
           resolve({ audio: new Blob(chunks.current, { type }), text: (finalText + ' ' + interim).trim(), duration: seconds });
           cleanup();
         };

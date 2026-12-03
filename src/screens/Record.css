@@ -1,23 +1,15 @@
 .record { background: #fffbfd; z-index: 10; }
 
-/* Full-screen glowing gradient: three drifting pink clouds plus a bright core */
+/* Full-screen soft gradient, slowly drifting */
 .wash { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.blob { position: absolute; border-radius: 50%; filter: blur(50px); }
-.b1 { width: 620px; height: 640px; left: -230px; top: 38%; background: radial-gradient(closest-side, rgba(255, 64, 140, 0.55), transparent); animation: drift1 6s ease-in-out infinite alternate; }
-.b2 { width: 560px; height: 540px; left: 15%; top: -8%; background: radial-gradient(closest-side, rgba(255, 150, 200, 0.7), transparent); animation: drift2 7s ease-in-out infinite alternate; }
-.b3 { width: 460px; height: 460px; left: 22%; top: 52%; background: radial-gradient(closest-side, rgba(255, 190, 170, 0.75), transparent); animation: drift3 6.5s ease-in-out infinite alternate; }
-.glow-core {
-  position: absolute; left: 50%; top: 46%;
-  width: 340px; height: 340px; margin: -170px 0 0 -170px; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255, 77, 148, 0.75), rgba(255, 120, 180, 0.35) 55%, transparent);
-  filter: blur(30px);
-  animation: breathe 2.4s ease-in-out infinite;
-}
-@keyframes drift1 { to { transform: translate(60px, -80px) scale(1.18); } }
-@keyframes drift2 { to { transform: translate(-70px, 70px) scale(0.88); } }
-@keyframes drift3 { to { transform: translate(-80px, -50px) scale(1.15); } }
-@keyframes breathe { 0%, 100% { filter: blur(30px) brightness(1); } 50% { filter: blur(40px) brightness(1.15); } }
-.wash.is-paused .blob, .wash.is-paused .glow-core { animation-play-state: paused; }
+.blob { position: absolute; border-radius: 50%; filter: blur(60px); }
+.b1 { width: 680px; height: 700px; left: -240px; top: 40%; background: radial-gradient(closest-side, rgba(255, 92, 158, 0.34), transparent); animation: drift1 7s ease-in-out infinite alternate; }
+.b2 { width: 620px; height: 580px; left: 20%; top: -5%; background: radial-gradient(closest-side, rgba(255, 184, 214, 0.5), transparent); animation: drift2 9s ease-in-out infinite alternate; }
+.b3 { width: 480px; height: 480px; left: 25%; top: 55%; background: radial-gradient(closest-side, rgba(255, 217, 204, 0.6), transparent); animation: drift3 8s ease-in-out infinite alternate; }
+@keyframes drift1 { to { transform: translate(40px, -60px) scale(1.12); } }
+@keyframes drift2 { to { transform: translate(-50px, 50px) scale(0.92); } }
+@keyframes drift3 { to { transform: translate(-60px, -30px) scale(1.1); } }
+.wash.is-paused .blob { animation-play-state: paused; }
 
 .record .top-bar, .live, .record-foot { position: relative; }
 .glass { background: rgba(255, 255, 255, 0.7); }
@@ -51,3 +43,4 @@
 .problem { display: flex; flex-direction: column; align-items: center; gap: 16px; }
 .problem .hint { font-size: 20px; line-height: 28px; }
 .try-again { padding: 10px 18px; border-radius: 99px; background: var(--black); color: #fff; font-weight: 500; font-size: 15px; }
+.details { font-size: 12px; color: var(--gray-500); }
