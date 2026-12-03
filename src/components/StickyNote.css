@@ -2,13 +2,37 @@
   position: relative;
   flex: 0 0 150px;
   height: 164px;
+  text-align: left;
+  transform-origin: 50% 0; /* swings from the tape at the top */
+  filter: drop-shadow(0 6px 7px rgba(10, 10, 10, 0.09));
+  scroll-snap-align: start;
+}
+.note-paper {
+  position: absolute; inset: 0;
   padding: 26px 14px 12px;
   display: flex; flex-direction: column; gap: 6px;
-  text-align: left;
   background: var(--pink-soft);
   border-radius: 3px;
-  box-shadow: var(--shadow-note);
-  scroll-snap-align: start;
+}
+.note-shade {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to bottom, transparent 40%, rgba(120, 30, 70, 1));
+}
+.note-curl {
+  position: absolute; bottom: 0;
+  /* The back of the paper: a bit darker, lit along the fold line */
+  filter: drop-shadow(-1px -1px 2px rgba(10, 10, 10, 0.12));
+}
+/* The flap is the corner folded back over the note: a triangle in that corner */
+.note-curl.right {
+  right: 0;
+  background: linear-gradient(315deg, transparent 50%, #eeb0c9 50%, #f7cadb 70%, #fde6ee 100%);
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+.note-curl.left {
+  left: 0;
+  background: linear-gradient(45deg, transparent 50%, #eeb0c9 50%, #f7cadb 70%, #fde6ee 100%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
 }
 .note-tape {
   position: absolute; top: -8px; left: 46px;

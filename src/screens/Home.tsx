@@ -105,15 +105,18 @@ export default function Home({ entries, go }: Props) {
 function DayRow({ label, items, hidden, go }: { label: string; items: Entry[]; hidden: boolean; go: (r: Route) => void }) {
   const wobble = useMotionValue(0);
   const last = useRef({ x: 0, t: 0 });
+  const settle = useRef<number>(0);
 
-  // Turn scroll speed into a small tilt, then let it spring back to 0.
+  // While the row is moving, the notes catch the "air" and lift. When it stops,
+  // they drop back and flap a few times before settling.
   const onScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const x = e.currentTarget.scrollLeft;
     const t = performance.now();
     const speed = (x - last.current.x) / Math.max(16, t - last.current.t);
     last.current = { x, t };
-    wobble.set(Math.max(-7, Math.min(7, speed * 6)));
-    animate(wobble, 0, { duration: 0.35, delay: 0.05 });
+    wobble.set(Math.max(-8, Math.min(8, speed * 7)));
+    window.clearTimeout(settle.current);
+    settle.current = window.setTimeout(() => animate(wobble, 0, { duration: 0.12 }), 90);
   };
 
   return (
