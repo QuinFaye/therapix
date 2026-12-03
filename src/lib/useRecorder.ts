@@ -18,6 +18,14 @@ const SpeechRecognition: (new () => SR) | undefined =
   (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 export const liveTextSupported = !!SpeechRecognition;
 
+// Opened from the iPhone home screen (not in Safari)?
+const standalone =
+  (navigator as any).standalone === true || window.matchMedia?.('(display-mode: standalone)').matches;
+// In the home-screen app, iPhones end the recording mic the moment live text
+// starts. Once we've seen that happen, we remember it and record voice only.
+const CONFLICT_KEY = 'therapix:liveTextKillsMic';
+const knownConflict = () => { try { return standalone && localStorage.getItem(CONFLICT_KEY) === '1'; } catch { return false; } };
+
 // A short log of what the microphone and live text are doing, shown when you tap
 // the timer. Used to track down problems that only happen on a specific phone.
 export const micLog: string[] = [];
@@ -33,7 +41,7 @@ export function useRecorder() {
   const [interim, setInterim] = useState('');
   const [seconds, setSeconds] = useState(0);
   const [level, setLevel] = useState(0); // 0 to 1
-  const [liveText, setLiveText] = useState(liveTextSupported); // false if the browser blocks it
+  const [liveText, setLiveText] = useState(liveTextSupported && !knownConflict()); // false if the browser blocks it
   const [errorMsg, setErrorMsg] = useState('');
 
   const media = useRef<MediaRecorder | null>(null);
@@ -44,9 +52,12 @@ export function useRecorder() {
   const timer = useRef<number>(0);
   const raf = useRef<number>(0);
   const audioCtx = useRef<AudioContext | null>(null);
+  const skipLive = useRef(knownConflict());
+  const liveStartedAt = useRef(0);
 
   const startListening = useCallback(() => {
-    if (!SpeechRecognition) return;
+    if (!SpeechRecognition || skipLive.current) return;
+    liveStartedAt.current = Date.now();
     const r = new SpeechRecognition();
     log('live text: starting');
     (r as any).onstart = () => log('live text: started');
@@ -141,7 +152,7 @@ export function useRecorder() {
       // Sometimes the iPhone hands over a "dead" mic that never sends any sound.
       // If no sound arrives in the first few seconds, quietly swap in a fresh mic.
       const replaceIfDead = (why: string) => {
-        if (gotSound || media.current !== m || m.state !== 'recording' || attempt >= 2) return;
+        if (gotSound || media.current !== m || m.state === 'paused' || attempt >= 2) return;
         log(`mic: ${why}, getting a fresh one`);
         m.ondataavailable = null;
         try { m.stop(); } catch { /* already stopped */ }
@@ -158,8 +169,20 @@ export function useRecorder() {
       if (tr) {
         tr.onmute = () => log('mic: muted by phone');
         tr.onunmute = () => log('mic: unmuted');
-        tr.onended = () => { log('mic: ended'); replaceIfDead('ended'); };
+        tr.onended = () => {
+          log('mic: ended');
+          // Ended right as live text started: they can't share the mic here.
+          if (!skipLive.current && Date.now() - liveStartedAt.current < 2000) {
+            log('live text knocked out the mic, recording voice only');
+            skipLive.current = true;
+            setLiveText(false);
+            if (standalone) try { localStorage.setItem(CONFLICT_KEY, '1'); } catch { /* ignore */ }
+          }
+          replaceIfDead('ended');
+        };
       }
+      // The phone sometimes hands over a mic that is already switched off.
+      if (tr?.readyState === 'ended') window.setTimeout(() => replaceIfDead('already off'), 0);
 
       // Mic level for the waveform
       const ctx = new AudioContext();
