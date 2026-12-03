@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import type { Route } from '../App';
-import { newId, saveEntry, titleFrom } from '../lib/db';
+import { newId, saveEntry } from '../lib/db';
+import { makeTitle } from '../lib/title';
 import { Back } from '../components/Icons';
 import './Entry.css';
 
@@ -13,7 +14,7 @@ export default function Write({ go }: { go: (r: Route) => void }) {
   const save = async () => {
     if (empty) return go({ name: 'home' });
     const id = newId();
-    await saveEntry({ id, createdAt: Date.now(), title: title.trim() || titleFrom(text), text: text.trim() });
+    await saveEntry({ id, createdAt: Date.now(), title: title.trim() || makeTitle(text), text: text.trim() });
     go({ name: 'home' });
   };
 

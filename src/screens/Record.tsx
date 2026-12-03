@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import type { Route } from '../App';
 import { useRecorder, liveTextSupported } from '../lib/useRecorder';
-import { newId, saveEntry, titleFrom } from '../lib/db';
+import { newId, saveEntry } from '../lib/db';
+import { makeTitle } from '../lib/title';
 import { clock } from '../lib/dates';
 import { Check, Close, PauseLine, Retry } from '../components/Icons';
 import './Record.css';
@@ -27,7 +28,7 @@ export default function Record({ go }: { go: (r: Route) => void }) {
     setSaving(true);
     const { audio, text, duration } = await r.finish();
     const id = newId();
-    await saveEntry({ id, createdAt: Date.now(), title: titleFrom(text), text, audio, duration });
+    await saveEntry({ id, createdAt: Date.now(), title: makeTitle(text), text, audio, duration });
     go({ name: 'entry', id });
   };
 

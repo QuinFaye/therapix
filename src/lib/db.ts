@@ -24,9 +24,3 @@ export const saveEntry = (e: Entry) => set(PREFIX + e.id, e);
 export const deleteEntry = (id: string) => del(PREFIX + id);
 
 export const newId = () => crypto.randomUUID();
-
-// Until AI titles exist, the title is the first few words of what was said.
-export function titleFrom(text: string) {
-  const words = text.trim().split(/\s+/).slice(0, 4).join(' ');
-  return words ? words.replace(/[.,!?;:]+$/, '') : 'Untitled';
-}
