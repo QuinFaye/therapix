@@ -55,8 +55,14 @@ export function useRecorder() {
     liveStartedAt.current = Date.now();
     const r = new SpeechRecognition();
     log('live text: starting');
-    (r as any).onstart = () => log('live text: started');
-    (r as any).onaudiostart = () => log('live text: hearing audio');
+    // If this listener was already told to stop but is only now starting up,
+    // shut it down so it can't grab the microphone from the recorder.
+    const zombieCheck = (what: string) => () => {
+      if (rec.current !== r) { log('old live text woke up, stopping it'); try { r.abort(); } catch { /* ignore */ } }
+      else log('live text: ' + what);
+    };
+    (r as any).onstart = zombieCheck('started');
+    (r as any).onaudiostart = zombieCheck('hearing audio');
     r.continuous = true;
     r.interimResults = true;
     r.lang = navigator.language || 'en-US';
@@ -100,17 +106,22 @@ export function useRecorder() {
     try { r.start(); } catch { /* ignore */ }
   }, []);
 
+  // Stops live text. Resolves once the phone has really let go of it (or after
+  // a short wait), so a new microphone isn't requested while it's still busy.
   const stopListening = useCallback(() => {
     wantListening.current = false;
     const r = rec.current;
     rec.current = null;
-    if (r) {
-      // abort() lets go of the microphone straight away; stop() can hold on to it
-      // for a while on iPhone, which blocked the next recording.
-      r.onresult = null; r.onend = null; r.onerror = null;
-      try { r.abort(); } catch { /* already stopped */ }
-    }
     setInterim('');
+    if (!r) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      const done = () => { window.clearTimeout(t); resolve(); };
+      const t = window.setTimeout(done, 900);
+      r.onresult = null; r.onerror = null;
+      r.onend = done;
+      // abort() lets go of the microphone straight away; stop() can hold on to it.
+      try { r.abort(); } catch { done(); }
+    });
   }, []);
 
   const startClock = () => {
@@ -146,18 +157,25 @@ export function useRecorder() {
 
       // Sometimes the iPhone hands over a "dead" mic that never sends any sound.
       // If no sound arrives in the first few seconds, quietly swap in a fresh mic.
-      const replaceIfDead = (why: string) => {
-        if (gotSound || media.current !== m || m.state === 'paused' || attempt >= 2) return;
-        log(`mic: ${why}, getting a fresh one`);
+      const replaceIfDead = async (why: string) => {
+        if (gotSound || media.current !== m || m.state === 'paused') return;
+        media.current = null; // so this only runs once per mic
         m.ondataavailable = null;
         try { m.stop(); } catch { /* already stopped */ }
-        stopListening();
         cancelAnimationFrame(raf.current);
         window.clearInterval(timer.current);
         s.getTracks().forEach((t) => t.stop());
         if (audioCtx.current && audioCtx.current.state !== 'closed') audioCtx.current.close();
         audioCtx.current = null;
         setSeconds(0);
+        await stopListening(); // wait until live text has fully let go
+        if (attempt >= 3) {
+          log('mic: still dead, giving up');
+          setErrorMsg('Your iPhone didn\u2019t give Therapix a working microphone. Close Therapix fully, open it again and tap Try again.');
+          setStatus('error');
+          return;
+        }
+        log(`mic: ${why}, getting a fresh one`);
         startRef.current(attempt + 1);
       };
       window.setTimeout(() => replaceIfDead('no sound'), 2600);
