@@ -1,0 +1,36 @@
+.record { background: #fffbfd; z-index: 10; }
+
+/* Full-screen soft gradient, slowly drifting */
+.wash { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.blob { position: absolute; border-radius: 50%; filter: blur(60px); }
+.b1 { width: 680px; height: 700px; left: -240px; top: 40%; background: radial-gradient(closest-side, rgba(255, 92, 158, 0.34), transparent); animation: drift1 7s ease-in-out infinite alternate; }
+.b2 { width: 620px; height: 580px; left: 20%; top: -5%; background: radial-gradient(closest-side, rgba(255, 184, 214, 0.5), transparent); animation: drift2 9s ease-in-out infinite alternate; }
+.b3 { width: 480px; height: 480px; left: 25%; top: 55%; background: radial-gradient(closest-side, rgba(255, 217, 204, 0.6), transparent); animation: drift3 8s ease-in-out infinite alternate; }
+@keyframes drift1 { to { transform: translate(40px, -60px) scale(1.12); } }
+@keyframes drift2 { to { transform: translate(-50px, 50px) scale(0.92); } }
+@keyframes drift3 { to { transform: translate(-60px, -30px) scale(1.1); } }
+.wash.is-paused .blob { animation-play-state: paused; }
+
+.record .top-bar, .live, .record-foot { position: relative; }
+.glass { background: rgba(255, 255, 255, 0.7); }
+.timer { font-size: 14px; font-weight: 500; color: var(--gray-600); }
+
+.live { flex: 1; overflow-y: auto; padding: 24px 24px 12px; }
+.live p { font-size: 27px; line-height: 37px; }
+.live .interim { color: var(--gray-500); }
+.live .hint { color: var(--gray-500); }
+
+.record-foot { padding: 12px 24px calc(env(safe-area-inset-bottom) + 34px); }
+.status { text-align: center; font-weight: 500; font-size: 17px; margin-bottom: 18px; }
+.controls { display: flex; align-items: center; justify-content: space-between; }
+.ctrl { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; }
+.ctrl.white { background: var(--white); box-shadow: 0 4px 14px rgba(10, 10, 10, 0.08); }
+.ctrl.black { background: var(--black); box-shadow: 0 6px 16px rgba(10, 10, 10, 0.18); }
+.ctrl:disabled { opacity: 0.6; }
+.wave-pill {
+  width: 168px; height: 56px; border-radius: 28px;
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  background: rgba(255, 255, 255, 0.75);
+  box-shadow: 0 4px 14px rgba(10, 10, 10, 0.06);
+}
+.bar { width: 4px; border-radius: 2px; background: var(--pink); }
