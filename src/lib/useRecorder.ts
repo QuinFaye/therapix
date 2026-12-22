@@ -49,6 +49,9 @@ export function useRecorder() {
   const audioCtx = useRef<AudioContext | null>(null);
   const skipLive = useRef(false);
   const liveStartedAt = useRef(0);
+  // Goes up each time a recording starts or closes, so leftovers from an old one
+  // can tell they're out of date and don't switch the mic back on.
+  const session = useRef(0);
 
   const startListening = useCallback(() => {
     if (!SpeechRecognition || skipLive.current) return;
@@ -132,6 +135,7 @@ export function useRecorder() {
   const startRef = useRef<(attempt?: number) => Promise<void>>(async () => {});
 
   const start = useCallback(async (attempt = 0) => {
+    const mine = ++session.current;
     setStatus('starting');
     setErrorMsg('');
     try {
@@ -139,7 +143,19 @@ export function useRecorder() {
         throw new Error('This browser can\u2019t record audio.');
       }
       log('mic: asking');
-      const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const asked = navigator.mediaDevices.getUserMedia({ audio: true });
+      // If the phone never answers, say so instead of waiting forever.
+      let waiting = 0;
+      const s = await Promise.race([
+        asked,
+        new Promise<never>((_, reject) => {
+          waiting = window.setTimeout(() => reject(new Error('Your phone didn\u2019t switch the microphone on. Tap Try again.')), 15000);
+        }),
+      ]).catch((err) => {
+        asked.then((late) => late.getTracks().forEach((t) => t.stop()), () => {});
+        throw err;
+      }).finally(() => window.clearTimeout(waiting));
+      if (session.current !== mine) { s.getTracks().forEach((t) => t.stop()); return; } // closed while waiting
       const tr = s.getAudioTracks()[0];
       log(`mic: got it (${tr?.readyState}${tr?.muted ? ', muted' : ''})`);
       stream.current = s;
@@ -158,7 +174,7 @@ export function useRecorder() {
       // Sometimes the iPhone hands over a "dead" mic that never sends any sound.
       // If no sound arrives in the first few seconds, quietly swap in a fresh mic.
       const replaceIfDead = async (why: string) => {
-        if (gotSound || media.current !== m || m.state === 'paused') return;
+        if (session.current !== mine || gotSound || media.current !== m || m.state === 'paused') return;
         media.current = null; // so this only runs once per mic
         m.ondataavailable = null;
         try { m.stop(); } catch { /* already stopped */ }
@@ -169,6 +185,7 @@ export function useRecorder() {
         audioCtx.current = null;
         setSeconds(0);
         await stopListening(); // wait until live text has fully let go
+        if (session.current !== mine) return;
         if (attempt >= 3) {
           log('mic: still dead, giving up');
           setErrorMsg('Your iPhone didn\u2019t give Therapix a working microphone. Close Therapix fully, open it again and tap Try again.');
@@ -222,6 +239,7 @@ export function useRecorder() {
       startClock();
       setStatus('recording');
     } catch (err) {
+      if (session.current !== mine) return;
       const name = (err as Error)?.name;
       log('mic error: ' + name + ' ' + (err as Error)?.message);
       setErrorMsg(
@@ -253,6 +271,7 @@ export function useRecorder() {
   }, [startListening]);
 
   const cleanup = useCallback(() => {
+    session.current++;
     stopListening();
     window.clearInterval(timer.current);
     cancelAnimationFrame(raf.current);
@@ -267,19 +286,28 @@ export function useRecorder() {
     () =>
       new Promise<{ audio: Blob; text: string; duration: number }>((resolve) => {
         const m = media.current;
+        let finished = false;
         const done = () => {
+          if (finished) return;
+          finished = true;
           const type = m?.mimeType || 'audio/webm';
           resolve({ audio: new Blob(chunks.current, { type }), text: (finalText + ' ' + interim).trim(), duration: seconds });
           cleanup();
         };
-        if (m && m.state !== 'inactive') { m.onstop = done; m.stop(); } else done();
+        if (m && m.state !== 'inactive') {
+          m.onstop = done;
+          // iPhones sometimes never confirm the stop. Carry on with what was recorded.
+          window.setTimeout(done, 2500);
+          try { m.stop(); } catch { done(); }
+        } else done();
       }),
     [cleanup, finalText, interim, seconds],
   );
 
   // Throw everything away and start again.
   const retry = useCallback(async () => {
-    media.current?.stop();
+    if (media.current && media.current.state !== 'inactive') media.current.stop();
+    media.current = null;
     cleanup();
     setFinalText(''); setInterim(''); setSeconds(0);
     await start();
