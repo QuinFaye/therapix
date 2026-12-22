@@ -36,7 +36,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <Home entries={entries} loadFailed={loadFailed} go={go} />
+      <Home entries={entries} loadFailed={loadFailed} refresh={refresh} go={go} />
       <AnimatePresence>
         {route.name === 'record' && <Record key="record" go={go} />}
         {route.name === 'write' && <Write key="write" go={go} />}

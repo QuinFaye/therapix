@@ -4,15 +4,17 @@ import type { Entry } from '../lib/db';
 import { groupByDay, monthLabel } from '../lib/dates';
 import type { Route } from '../App';
 import StickyNote from '../components/StickyNote';
-import { Close, EyeOff, Eye, Mic, More, Pen, Plus, Search } from '../components/Icons';
+import BackupSheet from '../components/BackupSheet';
+import { Close, Download, Upload, EyeOff, Eye, Mic, More, Pen, Plus, Search } from '../components/Icons';
 import './Home.css';
 
-type Props = { entries: Entry[]; loadFailed: boolean; go: (r: Route) => void };
+type Props = { entries: Entry[]; loadFailed: boolean; refresh: () => void; go: (r: Route) => void };
 
-export default function Home({ entries, loadFailed, go }: Props) {
+export default function Home({ entries, loadFailed, refresh, go }: Props) {
   const [hidden, setHidden] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [sheet, setSheet] = useState<'backup' | 'restore' | null>(null);
   const [query, setQuery] = useState<string | null>(null); // null = search closed
 
   const shown = useMemo(() => {
@@ -45,6 +47,8 @@ export default function Home({ entries, loadFailed, go }: Props) {
               <button onClick={() => { setHidden(!hidden); setMenuOpen(false); }}>
                 {hidden ? <Eye size={18} /> : <EyeOff size={18} />} {hidden ? 'Show content' : 'Hide content'}
               </button>
+              <button onClick={() => { setSheet('backup'); setMenuOpen(false); }}><Download size={18} /> Back up</button>
+              <button onClick={() => { setSheet('restore'); setMenuOpen(false); }}><Upload size={18} /> Restore</button>
               <button disabled>Profile <span className="soon">soon</span></button>
               <button disabled>Settings <span className="soon">soon</span></button>
               <p className="version mono">
@@ -53,6 +57,10 @@ export default function Home({ entries, loadFailed, go }: Props) {
             </motion.div>
           </>
         )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {sheet && <BackupSheet key={sheet} mode={sheet} onClose={() => setSheet(null)} onRestored={refresh} />}
       </AnimatePresence>
 
       <main className="home-scroll">

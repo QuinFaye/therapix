@@ -14,6 +14,7 @@ Design: Figma file "Voice diary MVP", section **Therapix v6 light**.
 - **+** button that opens **Talk** and **Write**
 - Talk: full-screen soft gradient, live transcript, pause, start over, and done
 - Entry: tap the voice pill to play it back, edit the title and text, delete
+- Back up and restore: save every entry, recordings included, to one file and bring it back
 - Write: a plain title and text page
 
 ## How it's built
@@ -28,6 +29,7 @@ Design: Figma file "Voice diary MVP", section **Therapix v6 light**.
 | `src/components/StickyNote.tsx` | One note, including the flutter spring |
 | `src/lib/useRecorder.ts` | Microphone recording, live transcript and mic level |
 | `src/lib/db.ts` | Saving entries in the browser's on-device storage (IndexedDB) |
+| `src/lib/backup.ts` | Making and restoring the backup file |
 | `src/lib/dates.ts` | Today / Yesterday / weekday labels |
 | `src/styles.css` | Colours and fonts, matching the Figma variables |
 

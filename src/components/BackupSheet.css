@@ -1,0 +1,12 @@
+.sheet-scrim { position: absolute; inset: 0; z-index: 8; background: rgba(10, 10, 10, 0.25); }
+.sheet {
+  position: absolute; z-index: 9; left: 0; right: 0; bottom: 0;
+  display: flex; flex-direction: column; gap: 12px; text-align: center;
+  padding: 26px 24px calc(env(safe-area-inset-bottom) + 18px);
+  background: var(--white); border-radius: 28px 28px 0 0;
+}
+.sheet h2 { font-family: var(--font-heading); font-weight: 600; font-size: 22px; }
+.sheet p { font-size: 15px; line-height: 22px; color: var(--gray-600); margin-bottom: 6px; }
+.sheet button { height: 50px; border-radius: 99px; font-weight: 500; font-size: 16px; }
+.sheet-main { background: var(--black); color: #fff; }
+.sheet-main:disabled { opacity: 0.4; }
