@@ -7,9 +7,9 @@ import StickyNote from '../components/StickyNote';
 import { Close, EyeOff, Eye, Mic, More, Pen, Plus, Search } from '../components/Icons';
 import './Home.css';
 
-type Props = { entries: Entry[]; go: (r: Route) => void };
+type Props = { entries: Entry[]; loadFailed: boolean; go: (r: Route) => void };
 
-export default function Home({ entries, go }: Props) {
+export default function Home({ entries, loadFailed, go }: Props) {
   const [hidden, setHidden] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
@@ -65,7 +65,7 @@ export default function Home({ entries, go }: Props) {
         )}
 
         {groups.length === 0 && (
-          <p className="empty">{query ? 'Nothing matches that.' : 'No entries yet. Tap + to talk or write.'}</p>
+          <p className="empty">{loadFailed ? 'Your entries couldn\u2019t be opened. Close Therapix fully and open it again.' : query ? 'Nothing matches that.' : 'No entries yet. Tap + to talk or write.'}</p>
         )}
 
         {groups.map(([label, items]) => (

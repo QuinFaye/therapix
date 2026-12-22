@@ -18,14 +18,25 @@ export default function App() {
   const [route, setRoute] = useState<Route>({ name: 'home' });
   const [entries, setEntries] = useState<Entry[]>([]);
 
-  const refresh = useCallback(() => listEntries().then(setEntries), []);
-  useEffect(() => { refresh(); }, [refresh]);
+  const [loadFailed, setLoadFailed] = useState(false);
+
+  const refresh = useCallback(() => listEntries().then(
+    (list) => { setEntries(list); setLoadFailed(false); },
+    () => setLoadFailed(true), // keep showing whatever was already loaded
+  ), []);
+  // Load at the start, and again whenever the app comes back from the background.
+  useEffect(() => {
+    refresh();
+    const onShow = () => { if (document.visibilityState === 'visible') refresh(); };
+    document.addEventListener('visibilitychange', onShow);
+    return () => document.removeEventListener('visibilitychange', onShow);
+  }, [refresh]);
 
   const go = (r: Route) => { refresh(); setRoute(r); };
 
   return (
     <div className="app">
-      <Home entries={entries} go={go} />
+      <Home entries={entries} loadFailed={loadFailed} go={go} />
       <AnimatePresence>
         {route.name === 'record' && <Record key="record" go={go} />}
         {route.name === 'write' && <Write key="write" go={go} />}
