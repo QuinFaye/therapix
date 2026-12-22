@@ -9,8 +9,11 @@ import './Entry.css';
 export default function EntryScreen({ id, go }: { id: string; go: (r: Route) => void }) {
   const [entry, setEntry] = useState<Entry | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [problem, setProblem] = useState('');
+  const edited = useRef(false);
+  const warned = useRef(false);
 
-  useEffect(() => { getEntry(id).then((e) => setEntry(e ?? null)); }, [id]);
+  useEffect(() => { getEntry(id).then((e) => setEntry(e ?? null), () => setProblem('This entry couldn\u2019t be opened. Go back and try again.')); }, [id]);
 
   // Save edits a moment after typing stops.
   const saveTimer = useRef<number>(0);
@@ -18,12 +21,30 @@ export default function EntryScreen({ id, go }: { id: string; go: (r: Route) => 
     if (!entry) return;
     const next = { ...entry, ...patch };
     setEntry(next);
+    edited.current = true;
     window.clearTimeout(saveTimer.current);
-    saveTimer.current = window.setTimeout(() => saveEntry(next), 400);
+    saveTimer.current = window.setTimeout(() => saveEntry(next).catch(() => {}), 400);
   };
 
-  const back = async () => { window.clearTimeout(saveTimer.current); if (entry) await saveEntry(entry); go({ name: 'home' }); };
-  const remove = async () => { await deleteEntry(id); go({ name: 'home' }); };
+  const back = async () => {
+    window.clearTimeout(saveTimer.current);
+    // If saving fails, say so once. A second tap leaves anyway, so you're never stuck here.
+    if (entry && edited.current && !warned.current) {
+      try { await saveEntry(entry); } catch {
+        warned.current = true;
+        setProblem('Your last edit didn\u2019t save. Copy it if you need it, then tap back again to leave.');
+        return;
+      }
+    }
+    go({ name: 'home' });
+  };
+  const remove = async () => {
+    window.clearTimeout(saveTimer.current); // so a late save can't bring it back
+    try { await deleteEntry(id); go({ name: 'home' }); } catch {
+      setMenuOpen(false);
+      setProblem('That entry couldn\u2019t be deleted. Try again in a moment.');
+    }
+  };
 
   return (
     <motion.div className="screen entry" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
@@ -43,6 +64,8 @@ export default function EntryScreen({ id, go }: { id: string; go: (r: Route) => 
           </>
         )}
       </AnimatePresence>
+
+      {problem && <p className="save-failed" role="alert">{problem}</p>}
 
       {entry && (
         <div className="entry-scroll">

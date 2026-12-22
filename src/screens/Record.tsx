@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import type { Route } from '../App';
 import { useRecorder, micLog, log } from '../lib/useRecorder';
-import { newId, saveEntry } from '../lib/db';
+import { newId, saveEntry, type Entry } from '../lib/db';
 import { makeTitle } from '../lib/title';
 import { clock } from '../lib/dates';
 import { Check, Close, PauseLine, Play } from '../components/Icons';
@@ -14,6 +14,7 @@ export default function Record({ go }: { go: (r: Route) => void }) {
   const r = useRecorder();
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState('');
+  const unsaved = useRef<Entry | null>(null); // a finished recording that couldn't be saved yet
   const [showLog, setShowLog] = useState(false);
   const textRef = useRef<HTMLDivElement>(null);
 
@@ -24,6 +25,27 @@ export default function Record({ go }: { go: (r: Route) => void }) {
   useEffect(() => {
     textRef.current?.scrollTo({ top: textRef.current.scrollHeight, behavior: 'smooth' });
   }, [r.finalText, r.interim]);
+
+  const save = async (entry: Entry) => {
+    setSaving(true);
+    setProblem('');
+    try {
+      await saveEntry(entry);
+      unsaved.current = null;
+      go({ name: 'entry', id: entry.id });
+    } catch (err) {
+      log('save failed: ' + (err as Error)?.message);
+      unsaved.current = entry;
+      setProblem('That didn\u2019t save. Your recording is still here, so tap Try again.');
+      setSaving(false);
+    }
+  };
+
+  const tryAgain = () => {
+    if (unsaved.current) { save(unsaved.current); return; }
+    setProblem('');
+    r.retry();
+  };
 
   const done = async () => {
     if (saving) return;
@@ -36,9 +58,7 @@ export default function Record({ go }: { go: (r: Route) => void }) {
       setProblem('Nothing was recorded, so nothing was saved. Check that Therapix can use your microphone and try again.');
       return;
     }
-    const id = newId();
-    await saveEntry({ id, createdAt: Date.now(), title: text ? makeTitle(text) : 'Voice note', text, audio: audio.size ? audio : undefined, duration });
-    go({ name: 'entry', id });
+    await save({ id: newId(), createdAt: Date.now(), title: text ? makeTitle(text) : 'Voice note', text, audio: audio.size ? audio : undefined, duration });
   };
 
   const close = () => { r.cancel(); go({ name: 'home' }); };
@@ -63,7 +83,7 @@ export default function Record({ go }: { go: (r: Route) => void }) {
         {problem || r.status === 'error' ? (
           <div className="problem">
             <p className="hint">{problem || r.errorMsg}</p>
-            <button className="try-again" onClick={() => { setProblem(''); r.retry(); }}>Try again</button>
+            <button className="try-again" onClick={tryAgain}>Try again</button>
           </div>
         ) : r.finalText || r.interim ? (
           <p>{r.finalText} <span className="interim">{r.interim}</span></p>
@@ -79,7 +99,7 @@ export default function Record({ go }: { go: (r: Route) => void }) {
       <footer className="record-foot">
         <p className="status">{paused ? 'Paused' : r.status === 'recording' ? 'Listening...' : '\u00a0'}</p>
         <div className="controls">
-          <button className="ctrl white" aria-label={paused ? 'Resume' : 'Pause'} onClick={paused ? r.resume : r.pause} disabled={r.status !== 'recording' && !paused}>
+          <button className="ctrl white" aria-label={paused ? 'Resume' : 'Pause'} onClick={paused ? r.resume : r.pause} disabled={!!problem || (r.status !== 'recording' && !paused)}>
             {paused ? <Play size={20} /> : <PauseLine size={22} />}
           </button>
           <button className="wave-pill" aria-label={paused ? 'Resume' : 'Recording'} onClick={paused ? r.resume : undefined}>
@@ -89,7 +109,7 @@ export default function Record({ go }: { go: (r: Route) => void }) {
                 transition={{ type: 'spring', stiffness: 500, damping: 25 }} />
             ))}
           </button>
-          <button className="ctrl black" aria-label="Done" onClick={done} disabled={saving || (r.status !== 'recording' && !paused)}>
+          <button className="ctrl black" aria-label="Done" onClick={done} disabled={saving || !!problem || (r.status !== 'recording' && !paused)}>
             <Check size={24} color="#fff" stroke={2.4} />
           </button>
         </div>

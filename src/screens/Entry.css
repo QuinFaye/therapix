@@ -38,3 +38,5 @@
 }
 .write-done { width: auto; padding: 0 16px; border-radius: 99px; background: var(--black); color: #fff; font-weight: 500; font-size: 14px; height: 36px; }
 .write-done:disabled { opacity: 0.3; }
+
+.save-failed { padding: 4px 24px 10px; font-size: 14px; line-height: 20px; text-align: center; color: #d33a5f; }
