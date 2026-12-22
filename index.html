@@ -13,9 +13,48 @@
     <link rel="icon" href="/favicon-32-v2.png" sizes="32x32" type="image/png" />
     <link rel="icon" href="/favicon-v2.svg" sizes="any" type="image/svg+xml" />
     <title>therapix</title>
+    <style>
+      body { margin: 0; background: #fff; }
+      .boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 32px; text-align: center; font: 16px/24px -apple-system, system-ui, sans-serif; color: #0a0a0a; }
+      .boot img { width: 72px; height: 72px; animation: breathe 1.6s ease-in-out infinite; }
+      .boot p { margin: 0; max-width: 300px; }
+      .boot button { height: 48px; padding: 0 28px; border: 0; border-radius: 99px; background: #0a0a0a; color: #fff; font: inherit; font-weight: 500; }
+      .boot button.plain { background: #f2f2f2; color: #0a0a0a; }
+      .boot small { max-width: 300px; font-size: 12px; line-height: 17px; color: #757575; overflow-wrap: anywhere; }
+      @keyframes breathe { 50% { transform: scale(0.92); opacity: 0.7; } }
+      @media (prefers-reduced-motion: reduce) { .boot img { animation: none; } }
+    </style>
+    <script>
+      // Runs before the app. If the app's files don't load, try once more with a
+      // fresh copy of the page, then say what's wrong instead of staying white.
+      (function () {
+        var retried = /[?&]fresh=/.test(location.search), why = '', shown = false;
+        function waiting() { return !!document.getElementById('boot'); }
+        function fresh() { location.replace('/?fresh=' + Date.now()); }
+        function explain() {
+          var box = document.getElementById('boot');
+          if (!box || shown) return;
+          shown = true;
+          box.innerHTML = '<p>Therapix couldn\u2019t open. Your entries are still on this phone. Check your internet and try again.</p><button type="button">Try again</button><small></small>';
+          box.querySelector('button').onclick = fresh;
+          box.querySelector('small').textContent = why || 'The app took too long to load.';
+        }
+        function failed(reason) {
+          why = why || reason;
+          if (!document.body || !waiting()) return;
+          if (!retried && navigator.onLine !== false) { retried = true; fresh(); } else explain();
+        }
+        window.addEventListener('error', function (e) {
+          var t = e.target;
+          if (t && t.tagName === 'SCRIPT') { why = 'Missing file: ' + t.src; setTimeout(failed, 0, why); }
+          else if (e.message) setTimeout(failed, 0, e.message);
+        }, true);
+        setTimeout(function () { if (waiting()) explain(); }, 12000);
+      })();
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot" id="boot"><img src="/favicon-v2.svg" alt="Opening therapix" /></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
